@@ -51,7 +51,7 @@ export function newLimit(store, deck) {
 export function recentRecall(store, now = Date.now(), days = 7) {
   const from = now - days * DAY;
   let n = 0, pass = 0;
-  for (const m of [monthKey(now), monthKey(now - 31 * DAY)]) {
+  for (const m of Object.keys(store.log).filter((m) => m >= monthKey(from) && m <= monthKey(now))) {
     for (const r of store.log[m] || []) {
       if (r[2] === 0 || r[4] !== REVIEW || r[0] < from || r[0] > now) continue;
       n++; if (r[2] > 1) pass++;
@@ -104,8 +104,9 @@ function deckStatus(store, deck, now, today, opts, cfg) {
     } else if (r.st === REVIEW) {
       if (dayStart(r.due) <= today0) {
         // like Anki's "bury review siblings": once the recall card was answered today, the recognition card waits
-        if (bury && vocab && cfg.recall && today.seen.has(prodId(id))) continue;
-        reviews.push(id); baseBusy = true;
+        baseBusy = true;
+        // Still check the recall sibling below for a due relearning step.
+        if (!(bury && vocab && cfg.recall && today.seen.has(prodId(id)))) reviews.push(id);
       }
     }
     if (vocab && cfg.recall) {
@@ -143,7 +144,7 @@ export function buildCounts(store, now = Date.now(), opts = {}) {
   const extra = opts.extraNew || 0;
   // asking for more new cards also raises today's budget by what they cost
   let left = lift ? Infinity : Math.max(0, cfg.budget - today.effort - learnCost) + extra * COST.new;
-  const reviewCap = lift ? Infinity : Math.max(0, (store.settings.maxReviews || 200) - today.reviews);
+  const reviewCap = lift ? Infinity : Math.max(0, (store.settings.maxReviews ?? 200) - today.reviews);
 
   // due reviews: oldest first, weakest first; recall cards cost more
   const dueList = per.flatMap((p) => [...p.reviews, ...p.prodReviews]).map((id) => {
@@ -228,17 +229,19 @@ export function weakSpots(store, now = Date.now(), { max = 6, exclude = new Set(
   if (store.settings.weakSpots === false) return [];
   const from = now - 3 * DAY;
   const misses = new Map();
-  for (const m of [monthKey(now), monthKey(now - 4 * DAY)]) {
+  const active = new Set(activeDecks(store).map((d) => d.id));
+  const recall = effortCfg(store.settings).recall;
+  for (const m of Object.keys(store.log).filter((m) => m >= monthKey(from) && m <= monthKey(now))) {
     for (const r of store.log[m] || []) {
-      if (r[2] !== 1 || r[0] < from || r[4] === ACTIVITY || r[1].startsWith("g.")) continue;
+      if (r[2] !== 1 || r[0] < from || r[0] > now || r[4] === ACTIVITY || r[1].startsWith("g.")) continue;
       misses.set(r[1], (misses.get(r[1]) || 0) + 1);
     }
   }
   const out = [];
   for (const [id, n] of misses) {
-    if (n < 2 || exclude.has(id)) continue;
+    if (n < 2 || (isProd(id) && !recall) || !active.has(id.split(".")[0]) || store.rec(baseId(id))?.sus || exclude.has(id)) continue;
     const rec = store.rec(id);
-    if (!rec || rec.sus || rec.st !== REVIEW || !store.card(id)) continue;
+    if (!rec || rec.sus || rec.st !== REVIEW || dayStart(rec.due) <= dayStart(now) || !store.card(id)) continue;
     out.push({ id, n, r: currentRetrievability(rec, now) });
   }
   return out.sort((a, b) => b.n - a.n || a.r - b.r).slice(0, max).map((x) => x.id);

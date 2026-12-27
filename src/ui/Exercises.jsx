@@ -5,6 +5,8 @@ import { TokLine } from "./WordTap.jsx";
 import { SpeakBtn } from "./Voice.jsx";
 import { useApp } from "./common.jsx";
 import { audioPlan, say, markupPart } from "../lib/audio.js";
+import { checkRecall } from "../lib/recall.js";
+import { LESSON_BY_ID } from "../content/lessons.js";
 import { checkBuild } from "../lib/exercises.js";
 import { explainBuild, explainChoice } from "../lib/mistakes.js";
 import { plainOf } from "../lib/jp.js";
@@ -160,7 +162,7 @@ function Footer({ canCheck, onCheck, verdict, onContinue, recap, checkLabel = "C
   useEffect(() => {
     if (verdict) return undefined;
     const k = (e) => {
-      if (e.key !== "Enter" || e.repeat) return;
+      if (e.key !== "Enter" || e.repeat || e.isComposing || e.keyCode === 229) return;
       if (canCheck) { e.preventDefault(); onCheck(); }
     };
     window.addEventListener("keydown", k);
@@ -171,6 +173,33 @@ function Footer({ canCheck, onCheck, verdict, onContinue, recap, checkLabel = "C
     <div className="sticky-actions">
       <button className="btn btn-primary btn-lg btn-block" data-haptic="none" disabled={!canCheck} onClick={onCheck}>{checkLabel}</button>
     </div>
+  );
+}
+
+function WordRecall({ ex, onDone }) {
+  const [value, setValue] = useState("");
+  const [verdict, setVerdict] = useState(null);
+  const { card } = ex;
+  const check = () => {
+    const result = checkRecall(value, card.m ? card : { ...card, f: "" });
+    const correct = result.verdict === "exact";
+    const answer = [card.f, card.r !== card.f && card.r].filter(Boolean).join(" · ");
+    fx.answer({ ok: correct, el: promptEl() });
+    setVerdict({ correct, answer, explain: { points: [
+      result.verdict === "close" ? "Almost! Check the spelling and vowel length." : answer,
+    ] } });
+  };
+  return (
+    <>
+      <div className="lesson-body">
+        <div className="q-instr">{ex.instruction}</div>
+        <div className="q-prompt"><strong className="big">{card.m || card.f}</strong></div>
+        <input className="mix-input" aria-label="Japanese answer" placeholder={card.m ? "Kana, kanji or romaji" : "Kana or romaji"}
+          autoComplete="off" autoCapitalize="none" spellCheck={false} value={value}
+          disabled={!!verdict} onChange={(e) => setValue(e.target.value)} />
+      </div>
+      <Footer canCheck={!!value.trim()} onCheck={check} verdict={verdict} recap={ex.recap} onContinue={() => onDone(verdict.correct)} />
+    </>
   );
 }
 
@@ -474,9 +503,8 @@ export function ExerciseRunner({ exercises, onFinish, onClose, title, resume = n
   }, [queue, i, onFinish]);
 
   if (!ex) return null;
-  const answered = results.current.size;
-  const pct = Math.round((Math.min(answered, total) / total) * 100);
-  const Cmp = ex.kind === "choose" ? Choose : ex.kind === "build" ? Build : Match;
+  const pct = Math.round(100 * i / queue.length);
+  const Cmp = ex.kind === "recall" ? WordRecall : ex.kind === "choose" ? Choose : ex.kind === "build" ? Build : Match;
   return (
     <>
       <div className="lesson-top">
@@ -485,6 +513,10 @@ export function ExerciseRunner({ exercises, onFinish, onClose, title, resume = n
         <ComboChip />
         {title && <span className="chip">{title}</span>}
         {onRestart && i > 0 && <button className="icon-btn" onClick={onRestart} aria-label="Start this practice over"><Icon name="refresh" /></button>}
+      </div>
+      <div className="round-status" aria-live="polite">
+        <span>{ex.retry ? "Try again" : LESSON_BY_ID[ex.lessonId]?.title || (ex.card ? "Your words" : title)}</span>
+        <b>{i + 1} / {queue.length}</b>
       </div>
       <div className="ex-frame" key={ex.id + ":" + i}>
         <Cmp ex={ex} onDone={done} />

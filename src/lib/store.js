@@ -169,7 +169,8 @@ export class Store {
       if (rem.length) await this.backend.remove(rem);
       if (this.saveError) { this.saveError = null; this.emit(); }
     } catch (e) {
-      keys.forEach((k) => this.persistDirty.add(k));
+      keys.forEach((k) => { if (!this.persistRemove.has(k)) this.persistDirty.add(k); });
+      rem.forEach((k) => { if (!this.persistDirty.has(k)) this.persistRemove.add(k); });
       this.saveError = e;
       console.error("save failed", e);
       this.emit();
@@ -503,12 +504,12 @@ export class Store {
   }
 
   /** Remember that a reading passage or writing prompt was finished (and count it as activity for streaks). */
-  markPractice(kind, id, { ms = 0, now = Date.now() } = {}) {
+  markPractice(kind, id, { ms = 0, now = Date.now(), cursor, accuracy = 1 } = {}) {
     const key = `${kind}.${id}`;
     const prev = this.lessons[key] || {};
-    this.lessons = { ...this.lessons, [key]: { done: now, tries: (prev.tries || 0) + 1, first: prev.first || now, u: now } };
+    this.lessons = { ...this.lessons, [key]: { ...cursor, done: now, tries: (prev.tries || 0) + 1, first: prev.first || now, u: now } };
     this.touch("lessons");
-    this.logLesson(key, 1, ms, now);
+    this.logLesson(key, accuracy, ms, now);
   }
 
   markLessonsDone(ids, now = Date.now()) {

@@ -5,15 +5,22 @@ export const HOUR = 60 * MIN;
 export const DAY = 24 * HOUR;
 export const ROLLOVER_HOURS = 4;
 
+// Subtracting four elapsed hours shifts the cutoff on daylight-saving days.
+function studyDate(ts) {
+  const d = new Date(ts);
+  if (d.getHours() < ROLLOVER_HOURS) d.setDate(d.getDate() - 1);
+  return d;
+}
+
 /** Integer day number (local calendar, shifted by the rollover hour). Stable across DST. */
 export function dayIndex(ts) {
-  const d = new Date(ts - ROLLOVER_HOURS * HOUR);
+  const d = studyDate(ts);
   return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY);
 }
 
 /** Timestamp (ms) of the start of the study day that contains ts. */
 export function dayStart(ts) {
-  const d = new Date(ts - ROLLOVER_HOURS * HOUR);
+  const d = studyDate(ts);
   d.setHours(ROLLOVER_HOURS, 0, 0, 0);
   return d.getTime();
 }
@@ -27,7 +34,7 @@ export function addDays(ts, n) {
 
 /** "2026-10-09" style key for a study day. */
 export function dayKey(ts) {
-  const d = new Date(ts - ROLLOVER_HOURS * HOUR);
+  const d = studyDate(ts);
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;

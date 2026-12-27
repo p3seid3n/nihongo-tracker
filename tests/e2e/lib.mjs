@@ -6,6 +6,7 @@ export const SHOTS = process.env.SHOTS || "/tmp/claude-0/shots";
 
 export async function launch(opts = {}) {
   const candidates = [
+    process.env.CHROMIUM_PATH, "/usr/bin/chromium",
     "/opt/pw-browsers/chromium-1194/chrome-linux/chrome",
     "/opt/pw-browsers/chromium/chrome",
     "/opt/pw-browsers/chromium",

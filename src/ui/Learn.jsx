@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Icon } from "./icons.jsx";
 import { Furi, Sentence } from "./Furi.jsx";
 import { Rich, ExerciseRunner } from "./Exercises.jsx";
@@ -11,6 +11,7 @@ import { LessonTable } from "./LessonTable.jsx";
 import { buildLessonExercises, buildReviewExercises, lessonExamples } from "../lib/exercises.js";
 import { buildSentenceSession } from "../lib/sentenceEx.js";
 import { mulberry32, shuffle } from "../content/generators.js";
+import { learnedPool, mixedRound } from "../lib/mixed.js";
 import { makeWeight } from "../lib/personal.js";
 import { currentRetrievability } from "../lib/fsrs.js";
 import { dayStart, fmtSpan } from "../lib/time.js";
@@ -34,6 +35,8 @@ export function Learn() {
   const [unitSheet, setUnitSheet] = useState(null);
   const done = LESSONS.filter((l) => store.lessons[l.id]?.done).length;
   const due = LESSONS.filter((l) => isDue(store.lessons[l.id], now));
+  const version = store.getVersion();
+  const words = useMemo(() => learnedPool(store).words.length, [store, version]);
   const next = LESSONS.find((l) => !store.lessons[l.id]?.done);
 
   return (
@@ -43,6 +46,16 @@ export function Learn() {
         <button className="btn btn-tonal" disabled={!done} onClick={() => open({ type: "review" })}><Icon name="refresh" /> Review{due.length ? ` (${due.length} due)` : ""}</button>
         <button className="btn btn-soft" onClick={() => go("practice")}><Icon name="play" /> More practice</button>
       </div>
+
+      {(words > 0 || done > 0) && (
+        <button className="mix-banner" onClick={() => open({ type: "mix" })}>
+          <span className="mix-seal" lang="ja">練</span>
+          <span className="grow"><strong>Daily mix</strong>
+            <small>{[words && plural(words, "word"), done && plural(done, "topic")].filter(Boolean).join(" · ")} in rotation</small>
+          </span>
+          <span className="mix-play"><Icon name="play" /></span>
+        </button>
+      )}
 
       <div className="path">
         {UNITS.map((u) => {
@@ -268,14 +281,15 @@ function Shell({ children }) {
 // Mixed practice: grammar review, test-out and sentence reading
 export function PracticePlayer({ mode, unitId, onClose }) {
   const { store, toast } = useApp();
-  const key = `practice:${mode}${unitId ? ":" + unitId : ""}`;
+  const key = `practice:${mode === "mix" ? "mix:" + store.meta.deviceId : mode}${unitId ? ":" + unitId : ""}`;
   const [saved] = useState(() => loadResume(key));
   useEffect(() => { if (saved) toast("Picked up where you left off"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [restarts, setRestarts] = useState(0);
-  const [state, setState] = useState(() => (saved && saved.list && saved.list.length ? { list: saved.list, lessons: saved.lessons ? saved.lessons.map((lid) => LESSON_BY_ID[lid]).filter(Boolean) : undefined, run: saved.run } : build()));
+  const [state, setState] = useState(() => (saved && saved.list && saved.list.length ? { list: saved.list, cursor: saved.cursor, lessons: saved.lessons ? saved.lessons.map((lid) => LESSON_BY_ID[lid]).filter(Boolean) : undefined, run: saved.run } : build()));
   function build() {
     const ctx = makeCtx(store);
     try {
+      if (mode === "mix") return mixedRound(store, ctx);
       if (mode === "sentences") return { list: buildSentenceSession(store, ctx.rng, { n: 10 }).list };
       if (mode === "testout") {
         const ls = LESSONS.filter((l) => l.unit === unitId);
@@ -283,19 +297,22 @@ export function PracticePlayer({ mode, unitId, onClose }) {
       }
       const doneLs = LESSONS.filter((l) => store.lessons[l.id]?.done);
       const dueLs = doneLs.filter((l) => isDue(store.lessons[l.id], Date.now()));
-      const src = shuffle(ctx.rng, dueLs.length ? dueLs : doneLs).slice(0, 6);
+      const src = [...shuffle(ctx.rng, dueLs), ...shuffle(ctx.rng, doneLs.filter((l) => !dueLs.includes(l)))].slice(0, 8);
       return { list: buildReviewExercises(src, ctx, 8) };
     } catch (e) { console.error(e); return { list: [] }; }
   }
   const restart = () => { clearResume(key); setState(build()); setRestarts((n) => n + 1); };
   const [result, setResult] = useState(null);
-  const [startXp] = useState(() => { try { return dojoFor(store).xp; } catch { return 0; } });
+  const [startXp, setStartXp] = useState(() => { try { return dojoFor(store).xp; } catch { return 0; } });
 
   const finish = (r) => {
     const acc = r.total ? r.correct / r.total : 0;
     let note = "";
     let passed = true;
-    if (mode === "review") {
+    if (mode === "mix") {
+      store.markPractice("practice", "mix", { ms: r.ms, cursor: state.cursor, accuracy: acc });
+      note = "Your next mix continues through the rotation. Card due dates stay the same.";
+    } else if (mode === "review") {
       for (const [lid, b] of Object.entries(r.byLesson)) if (LESSON_BY_ID[lid]) store.recordLesson(lid, b.correct / b.total);
     } else if (mode === "testout") {
       passed = acc >= 0.8;
@@ -305,7 +322,7 @@ export function PracticePlayer({ mode, unitId, onClose }) {
         note = `${plural(ids.length, "lesson")} marked as known.`;
       } else note = "You need 80% to skip this unit. The lessons are waiting for you.";
     }
-    store.logLesson(mode === "sentences" ? "sentences" : mode, acc, r.ms);
+    if (mode !== "mix") store.logLesson(mode, acc, r.ms);
     clearResume(key);
     setResult({ acc, passed, note, r });
     if (passed) fx.finish({ big: mode !== "sentences" }); else hap.done();
@@ -336,6 +353,7 @@ export function PracticePlayer({ mode, unitId, onClose }) {
             <div className="stat"><b>{Math.max(1, Math.round(result.r.ms / 60000))}</b><span>min</span></div>
           </div>
           {result.note && <p className="dim">{result.note}</p>}
+          {mode === "mix" && <button className="btn btn-tonal btn-lg btn-block" onClick={() => { setStartXp(dojoFor(store).xp); restart(); setResult(null); }}>Next mix</button>}
           <button className="btn btn-primary btn-lg btn-block" style={{ marginTop: "auto" }} onClick={onClose}>Done</button>
         </div>
       </Shell>
@@ -343,8 +361,8 @@ export function PracticePlayer({ mode, unitId, onClose }) {
   }
   return (
     <Shell>
-      <ExerciseRunner key={restarts} exercises={state.list} resume={restarts ? null : state.run} onFinish={finish} onClose={onClose} title={mode === "sentences" ? "Sentences" : mode === "testout" ? "Test out" : "Review"}
-        onProgress={(run) => saveResume(key, { list: state.list, lessons: state.lessons ? state.lessons.map((l) => l.id) : undefined, run })}
+      <ExerciseRunner key={restarts} exercises={state.list} resume={restarts ? null : state.run} onFinish={finish} onClose={onClose} title={mode === "mix" ? "Daily mix" : mode === "sentences" ? "Sentences" : mode === "testout" ? "Test out" : "Review"}
+        onProgress={(run) => saveResume(key, { list: state.list, cursor: state.cursor, lessons: state.lessons ? state.lessons.map((l) => l.id) : undefined, run })}
         onRestart={restart} />
     </Shell>
   );

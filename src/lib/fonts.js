@@ -1,5 +1,5 @@
 // Optional fonts for the big characters on cards. "Classic" is the system Mincho (the default and what the app always used).
-// "Clear" (Noto Sans JP) and "Textbook" (Klee One) are fetched only when chosen, in small slices, and cached for offline use.
+// "Clear" (Noto Sans JP) and "Textbook" (Klee One) are cached on install and applied only when chosen.
 export const KANJI_FONTS = [
   { id: "mincho", label: "Classic", sub: "Elegant, thin strokes" },
   { id: "gothic", label: "Clear", sub: "Even strokes, easy to read" },

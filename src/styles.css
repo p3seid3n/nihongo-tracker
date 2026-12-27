@@ -689,3 +689,25 @@ a.btn { text-decoration: none; }
 .tile-ghost { position: fixed; z-index: 50; pointer-events: none; }
 .tile-ghost .tilebtn { width: 100%; height: 100%; transform: scale(1.08) rotate(-2deg); box-shadow: 0 16px 36px -10px rgba(0,0,0,.6); background: var(--s4); }
 .tile-board.is-dragging .bank-zone .tilebtn.used { opacity: .25; }
+
+/* Study and grammar share the user's accent and tonal surfaces. */
+.mix-banner {
+  display: flex; width: 100%; align-items: center; gap: 14px; text-align: left;
+  color: var(--on-primary-c); background: var(--primary-c); border-radius: 28px;
+  margin: 18px 0; padding: 16px; transition: transform 140ms var(--ease);
+}
+.mix-banner:active { transform: scale(.98); }
+.mix-banner strong { font-size: 1.25rem; }
+.mix-banner small { display: block; margin-top: 3px; font-size: .9rem; }
+.mix-seal, .mix-play { display: grid; place-items: center; flex: none; }
+.mix-seal { width: 50px; height: 50px; border: 2px solid currentColor; border-radius: 16px; transform: rotate(-6deg); font: bold 29px serif; }
+.mix-play { width: 44px; height: 44px; border-radius: 50%; color: var(--on-primary); background: var(--primary); }
+.round-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(100%, 640px); margin: 0 auto; padding: 0 16px; font-size: .88rem; color: var(--dim); }
+.round-status b { white-space: nowrap; color: var(--on-primary-c); background: var(--primary-c); padding: 5px 12px; border-radius: 20px; font-variant-numeric: tabular-nums; }
+.mix-input { background: var(--s2); border: 2px solid var(--line); color: var(--text); border-radius: 20px; padding: 18px; font-size: 1.2rem; width: 100%; }
+.mix-input:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ex-frame .opt, .ex-frame .match button { box-shadow: 0 3px var(--s4); overflow-wrap: anywhere; }
+.ex-frame .opt[aria-pressed=true], .ex-frame .match button[aria-pressed=true] { box-shadow: 0 3px var(--primary); }
+.ex-frame .q-prompt { overflow-wrap: anywhere; border-radius: 26px; }
+.study .study-bar { height: 13px; border-radius: 20px; }
+.study .study-bar i { border-radius: inherit; box-shadow: inset 0 3px 0 #ffffff30; }

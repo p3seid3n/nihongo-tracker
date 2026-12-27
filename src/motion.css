@@ -61,7 +61,7 @@ button.chip[aria-pressed="true"] { transform: scale(1.04); }
 .plan > :nth-child(2), .tiles > :nth-child(2), .nodes > :nth-child(2) { --m: 1; } .plan > :nth-child(3), .tiles > :nth-child(3), .nodes > :nth-child(3) { --m: 2; }
 .plan > :nth-child(4), .tiles > :nth-child(4), .nodes > :nth-child(4) { --m: 3; } .tiles > :nth-child(n+5), .nodes > :nth-child(n+5) { --m: 4; }
 
-.overlay-wrap { position: fixed; inset: 0; z-index: 50; transform-origin: 50% 80%; animation: overlay-in var(--sp-slow-spatial-d) var(--sp-slow-spatial) backwards, enter-o var(--sp-slow-effects-d) var(--sp-slow-effects) backwards; }
+.overlay-wrap { position: fixed; inset: 0; z-index: 50; transform-origin: 50% 80%; animation: overlay-in 245ms var(--sp-fast-spatial) backwards, enter-o 150ms var(--sp-fast-effects) backwards; }
 .overlay-wrap.out { animation: overlay-out 170ms cubic-bezier(0.3, 0, 0.8, 0.15) forwards; }
 .overlay-wrap > .fullscreen { position: absolute; z-index: 1; }
 
@@ -75,18 +75,18 @@ button.chip[aria-pressed="true"] { transform: scale(1.04); }
 .toast { animation: rise-in var(--sp-spatial-d) var(--sp-spatial) backwards, enter-o var(--sp-effects-d) var(--sp-effects) backwards; }
 
 /* ---------- study card ---------- */
-.flash.card-in { animation: card-in var(--sp-spatial-d) var(--sp-spatial) backwards, enter-o var(--sp-fast-effects-d) var(--sp-fast-effects) backwards; }
+.flash.card-in { animation: card-in 210ms var(--sp-spatial) backwards, enter-o var(--sp-fast-effects-d) var(--sp-fast-effects) backwards; }
 .answer { animation: rise-in var(--sp-fast-spatial-d) var(--sp-fast-spatial) backwards, enter-o var(--sp-fast-effects-d) var(--sp-fast-effects) backwards; }
-.grades .grade { animation: rise-in var(--sp-fast-spatial-d) var(--sp-fast-spatial) backwards; animation-delay: calc(var(--n, 0) * 28ms); }
+.grades .grade { animation: rise-in 160ms var(--sp-fast-spatial) backwards; animation-delay: calc(var(--n, 0) * 10ms); }
 .grades .grade:nth-child(2) { --n: 1; } .grades .grade:nth-child(3) { --n: 2; } .grades .grade:nth-child(4) { --n: 3; }
 .show-btn { animation: rise-in var(--sp-fast-spatial-d) var(--sp-fast-spatial) backwards; }
-.study-bar i, .bar > i { transition: width var(--sp-slow-spatial-d) var(--sp-slow-spatial); }
+.study-bar i, .bar > i { transition: width 220ms var(--sp-fast-effects); }
 .bar > i { transform-origin: left; animation: grow-x var(--sp-slow-spatial-d) var(--sp-slow-spatial) backwards; }
 .counts span { transition: color 0.2s; }
 
 /* ---------- exercises ---------- */
 .q-prompt { animation: rise-in var(--sp-spatial-d) var(--sp-spatial) backwards, enter-o var(--sp-effects-d) var(--sp-effects) backwards; }
-.opts .opt { animation: rise-in var(--sp-spatial-d) var(--sp-spatial) backwards; animation-delay: calc(var(--n, 0) * 35ms + 60ms); }
+.opts .opt:not(:disabled) { animation: rise-in 180ms var(--sp-fast-spatial) backwards; animation-delay: calc(var(--n, 0) * 14ms); }
 .opts .opt:nth-child(2) { --n: 1; } .opts .opt:nth-child(3) { --n: 2; } .opts .opt:nth-child(4) { --n: 3; } .opts .opt:nth-child(5) { --n: 4; }
 .opt.right { animation: pop var(--sp-spatial-d) var(--sp-spatial); transform: scale(1.02); }
 .opt.wrong { animation: shake 0.4s cubic-bezier(0.36, 0.07, 0.19, 0.97); }
@@ -95,7 +95,7 @@ button.chip[aria-pressed="true"] { transform: scale(1.04); }
 .feedback.ok svg { animation: pop-in var(--sp-spatial-d) var(--sp-spatial) 80ms backwards; }
 .match button.gone { transition: transform 0.2s, opacity 0.2s; }
 .dots i { transition: width var(--sp-spatial-d) var(--sp-spatial), background-color var(--sp-effects-d); }
-.lesson-body > :not(.feedback):not(.sticky-actions), .ex-card { animation: rise-in var(--sp-spatial-d) var(--sp-spatial) backwards, enter-o var(--sp-effects-d) var(--sp-effects) backwards; animation-delay: calc(var(--n, 0) * 40ms); }
+.lesson-body > :not(.feedback):not(.sticky-actions), .ex-card { animation: rise-in var(--sp-spatial-d) var(--sp-spatial) backwards, enter-o var(--sp-effects-d) var(--sp-effects) backwards; animation-delay: calc(var(--n, 0) * 15ms); }
 .lesson-body > :nth-child(2) { --n: 1; } .lesson-body > :nth-child(3) { --n: 2; } .lesson-body > :nth-child(4) { --n: 3; } .lesson-body > :nth-child(n+5) { --n: 4; }
 
 /* ---------- results ---------- */

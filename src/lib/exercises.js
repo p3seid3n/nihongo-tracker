@@ -1,6 +1,6 @@
 // Turns lesson content into interactive exercises.
 import { parseSentence, sentenceText, plainOf, conjMarkup, FORMS, endPunct } from "./jp.js";
-import { generate, mulberry32, pick, shuffle } from "../content/generators.js";
+import { generate, pick, shuffle } from "../content/generators.js";
 import { BY_ID, VERBS, ADJECTIVES, markup, surface } from "../content/bank.js";
 
 let counter = 0;
@@ -199,18 +199,31 @@ export function buildLessonExercises(lesson, ctx, { max = 14 } = {}) {
   // keep a gentle difficulty curve: recognition first, production later
   const rank = { match: 0, choose: 1, build: 2 };
   const sorted = out.map((e, i) => ({ e, i, r: rank[e.kind] + (e.instruction.startsWith("Which") ? 0.5 : 0) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.e);
-  return sorted.slice(0, max);
+  // Long lessons used to truncate every sentence builder.
+  const builders = sorted.filter((e) => e.kind === "build");
+  const reserved = Math.min(builders.length, Math.floor(max / 4));
+  if (sorted.length <= max || !reserved) return sorted.slice(0, max);
+  const first = sorted.filter((e) => e.kind !== "build").slice(0, max - reserved);
+  return first.concat(shuffle(rng, builders).slice(0, max - first.length));
 }
 
 /** Short mixed review from earlier lessons (interleaving). */
 export function buildReviewExercises(lessons, ctx, n = 6) {
   const out = [];
   const rng = ctx.rng;
-  let guard = 0;
-  while (out.length < n && lessons.length && guard++ < n * 6) {
-    const lesson = lessons[Math.floor(rng() * lessons.length)];
-    const set = buildLessonExercises(lesson, { ...ctx, rng: mulberry32(Math.floor(rng() * 1e9)) }, { max: 20 }).filter((e) => e.kind !== "match");
-    if (set.length) out.push(set[Math.floor(rng() * set.length)]);
+  const pools = [];
+  // Visit each topic once before repeating. Draw without replacement inside a topic.
+  for (const lesson of shuffle(rng, lessons)) {
+    if (pools.length >= n) break;
+    const set = buildLessonExercises(lesson, ctx, { max: Infinity }).filter((e) => e.kind !== "match");
+    if (set.length) pools.push(shuffle(rng, set));
+  }
+  while (out.length < n && pools.some((pool) => pool.length)) {
+    for (const pool of pools) {
+      if (!pool.length || out.length >= n) continue;
+      const different = pool.findIndex((e) => e.kind !== out.at(-1)?.kind);
+      out.push(pool.splice(Math.max(0, different), 1)[0]);
+    }
   }
   return out;
 }

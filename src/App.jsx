@@ -118,7 +118,9 @@ export default function App() {
       try {
         await store.load();
         setHaptics(store.settings.haptics);
-        const s = await getSession();
+        // Let returning learners study immediately while auth refreshes in the background.
+        // onAuthChange delivers INITIAL_SESSION even if the token refresh is slow.
+        const s = store.settings.onboarded ? null : await getSession();
         sessionRef.current = s;
         if (!alive) return;
         setSession(s);
@@ -417,6 +419,7 @@ function OverlayView({ o, close, open }) {
   switch (o.type) {
     case "study": return <Study key={o.key} opts={o.opts || {}} onClose={close} onOpen={open} />;
     case "lesson": return <LessonPlayer key={o.key} id={o.id} onClose={close} onOpen={open} />;
+    case "mix": return <PracticePlayer key={o.key} mode="mix" onClose={close} />;
     case "review": return <PracticePlayer key={o.key} mode="review" onClose={close} />;
     case "sentences": return <PracticePlayer key={o.key} mode="sentences" onClose={close} />;
     case "testout": return <PracticePlayer key={o.key} mode="testout" unitId={o.unit} onClose={close} />;

@@ -12,6 +12,7 @@ export function registerServiceWorker() {
       const reg = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
       const check = () => reg.update().catch(() => {});
       document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+      window.addEventListener("online", check);
       setInterval(check, 60 * 60 * 1000);
     } catch (e) {
       console.warn("Service worker registration failed", e);

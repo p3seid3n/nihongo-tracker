@@ -148,6 +148,14 @@ export function Settings() {
   const setTrack = (k, v) => set({ tracks: { ...s.tracks, [k]: v } });
   const setPer = (k, v) => set({ newPerDay: { ...s.newPerDay, [k]: v } });
 
+  const [readyOffline, setReadyOffline] = useState(!!navigator.serviceWorker?.controller);
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    const update = () => setReadyOffline(!!sw?.controller);
+    sw?.addEventListener("controllerchange", update);
+    update();
+    return () => sw?.removeEventListener("controllerchange", update);
+  }, []);
   const last = store.meta.lastSync ? new Date(store.meta.lastSync).toLocaleString() : "never";
 
   const exportBackup = () => {
@@ -200,6 +208,13 @@ export function Settings() {
     return (
       <Sub title="Account and sync" onBack={back}>
         <section className="stack" style={{ gap: 10 }}>
+          <div className="card stack" role="status">
+            <b>{readyOffline ? "Ready offline" : "Offline files not ready"}</b>
+            <span className="small dim">{readyOffline
+              ? "Cards, lessons, fonts and writing guides are available on this device."
+              : "Stay online while the app downloads. Offline use needs a production build and service worker support."}</span>
+            {session && sync.pending() && <span className="small">Changes waiting to sync</span>}
+          </div>
           {!cloudConfigured && <Banner icon="info">Cloud sync isn't connected for this copy of the app. Everything is saved on this device. Easiest way: in Vercel open your project → Storage → add Supabase, then redeploy. The app creates its own table. The README has the steps.</Banner>}
           {cloudConfigured && !session && (
             <div className="card stack">

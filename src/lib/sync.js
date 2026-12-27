@@ -75,9 +75,11 @@ export async function syncStore(store, remote) {
   meta.dirty = meta.dirty || {};
 
   if (meta.pendingDelete?.length) {
-    await remote.del(meta.pendingDelete);
-    for (const k of meta.pendingDelete) delete meta.revs[k];
-    meta.pendingDelete = [];
+    const deleting = [...meta.pendingDelete];
+    await remote.del(deleting);
+    for (const k of deleting) delete meta.revs[k];
+    meta.pendingDelete = meta.pendingDelete.filter((k) => !deleting.includes(k));
+    store._persist("meta");
   }
 
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -89,6 +91,7 @@ export async function syncStore(store, remote) {
     if (toPull.length) {
       const rows = await remote.get(toPull);
       for (const row of rows) {
+        if (meta.pendingDelete?.includes(row.key)) continue;
         const merged = store.applyRemote(row.key, row.data);
         meta.revs[row.key] = row.rev;
         remoteRevs.set(row.key, row.rev);

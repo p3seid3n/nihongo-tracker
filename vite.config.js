@@ -24,13 +24,13 @@ function serviceWorker() {
       walk(outDir);
       const manifest = files
         .map((f) => path.relative(outDir, f).split(path.sep).join("/"))
-        .filter((f) => f !== "sw.js" && !f.endsWith(".map") && !f.startsWith("strokes/") && !f.startsWith("fonts/")) // stroke data and optional fonts are fetched when first needed
+        .filter((f) => f !== "sw.js" && !f.endsWith(".map"))
         .map((f) => ({
           url: f === "index.html" ? "./" : f,
           rev: crypto.createHash("md5").update(fs.readFileSync(path.join(outDir, f))).digest("hex").slice(0, 10),
         }));
-      const version = crypto.createHash("md5").update(JSON.stringify(manifest)).digest("hex").slice(0, 10);
       const template = fs.readFileSync(path.resolve("src/sw-template.js"), "utf8");
+      const version = crypto.createHash("md5").update(template).update(JSON.stringify(manifest)).digest("hex").slice(0, 10);
       const out = template
         .split("__VERSION__").join(version)
         .split("__PRECACHE__").join(JSON.stringify(manifest));

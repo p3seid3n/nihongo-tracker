@@ -28,7 +28,7 @@ import { parseFuri } from "../lib/jp.js";
 
 /** Decide which card comes next. Due learning cards first, then the main list, weak spots, then waiting learning cards. */
 function pickNext(store, main, learnQ, weak = [], now = Date.now()) {
-  const ok = (id) => !!store.card(id);
+  const ok = (id) => !!store.card(id) && !store.rec(id)?.sus && !store.rec(baseId(id))?.sus;
   const learn = learnQ.filter((x) => ok(x.id)).sort((a, b) => a.due - b.due);
   const due = learn.find((x) => x.due <= now);
   if (due) return { id: due.id, src: "learn" };
@@ -83,7 +83,7 @@ export function Study({ opts = {}, onClose, onOpen }) {
   const rec = cur ? store.rec(cur.id) : null;
   const baseRec = cur ? store.rec(baseId(cur.id)) : null;
 
-  useEffect(() => { startRef.current = Date.now(); setGuess(""); }, [cur?.id]);
+  useEffect(() => { startRef.current = Date.now(); setGuess(""); }, [cur]);
 
   // other sentences for the same word are indexed in the background
   useEffect(() => {
@@ -104,7 +104,7 @@ export function Study({ opts = {}, onClose, onOpen }) {
     if (!cur || !shown) return;
     const ms = Date.now() - startRef.current;
     const entry = store.reviewCard(cur.id, g, ms);
-    const snap = { entry, main, learnQ, weak, finished, tally, cur };
+    const snap = { wasAnswered: answered.current.has(cur.id), entry, main, learnQ, weak, finished, tally, cur };
     let nm = main;
     let nw = weak;
     let nl = learnQ.filter((x) => x.id !== cur.id);
@@ -132,6 +132,7 @@ export function Study({ opts = {}, onClose, onOpen }) {
     const snap = history[history.length - 1];
     if (!snap) return;
     store.undoReview(snap.entry);
+    if (!snap.wasAnswered) answered.current.delete(snap.cur.id);
     setHistory((h) => h.slice(0, -1));
     setMain(snap.main); setLearnQ(snap.learnQ); setWeak(snap.weak); setFinished(snap.finished); setTally(snap.tally);
     setCur(snap.cur); setShown(false); setRecallRes(null);
@@ -146,13 +147,14 @@ export function Study({ opts = {}, onClose, onOpen }) {
     const nm = main.filter(drop);
     const nw = weak.filter(drop);
     const nl = learnQ.filter((x) => drop(x.id));
-    setFinished((f) => f + 1);
+    setFinished((f) => f + main.length + weak.length + learnQ.length - nm.length - nw.length - nl.length);
+    setHistory([]); // older snapshots would restore suspended cards
     setMain(nm); setWeak(nw); setLearnQ(nl); setCur(pickNext(store, nm, nl, nw)); setShown(false); setSheet(null);
   }, [cur, main, weak, learnQ, store]);
 
   useEffect(() => {
     const k = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.querySelector(".scrim")) return; // a sheet is open
       const tag = e.target && e.target.tagName;
       if ((tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") && e.key !== "Escape") return; // typing an answer
